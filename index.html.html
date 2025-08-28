@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Points Tracker — Multi-class</title>
+  <style>
+    :root{--accent:#2563eb;--muted:#6b7280;--bg:#f8fafc}
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,system-ui,Arial,sans-serif;background:var(--bg);margin:0;color:#0f172a}
+    .app{max-width:1100px;margin:24px auto;padding:18px;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.08)}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    input,select,button{font:inherit}
+    button{background:var(--accent);color:white;border:none;padding:8px 10px;border-radius:8px;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(37,99,235,0.12)}
+    .layout{display:grid;grid-template-columns:260px 1fr;gap:18px;margin-top:16px}
+
+    /* sidebar */
+    .sidebar{padding:12px;border-radius:8px;background:#fbfdff;border:1px solid #eef2ff}
+    .class-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+    .class-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:6px;cursor:pointer}
+    .class-item.active{background:linear-gradient(90deg,#eef2ff,#fff);border-left:3px solid var(--accent)}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* main area */
+    .toolbar{display:flex;gap:8px;align-items:center}
+    .main-card{padding:12px;border-radius:8px;background:#fbfdff;border:1px solid #eef2ff}
+
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;text-align:left;border-bottom:1px solid #eef2ff}
+    th{font-weight:600;color:var(--muted);font-size:13px}
+    td.actions{display:flex;gap:6px;align-items:center}
+    .point-btn{padding:6px 8px;border-radius:6px;border:1px solid rgba(2,6,23,0.06);background:white;cursor:pointer}
+    .points{min-width:70px;text-align:center;font-weight:700}
+
+    .leaderboard{margin-top:12px;padding:10px;border-radius:8px;background:linear-gradient(180deg,#fff,#f9fbff);}
+    .row{display:flex;gap:8px;align-items:center}
+
+    .muted{color:var(--muted)}
+    footer{margin-top:14px;font-size:13px;color:var(--muted);}
+
+    /* responsive */
+    @media (max-width:880px){.layout{grid-template-columns:1fr;}.sidebar{order:2}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Student Points Tracker</h1>
+        <div class="small">Multiple classes • Click to + / - • Leaderboard • Unique ID for each student</div>
+      </div>
+
+      <div class="controls">
+        <button id="exportBtn" class="ghost">Export JSON</button>
+        <button id="importBtn" class="ghost">Import JSON</button>
+        <button id="clearAll" class="ghost">Clear All</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Classes</strong>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="newClassName" placeholder="New class name" style="padding:6px;border-radius:6px;border:1px solid #e6eefc">
+            <button id="addClassBtn">Add</button>
+          </div>
+        </div>
+
+        <div class="class-list" id="classList"></div>
+
+        <div style="margin-top:12px;display:flex;gap:6px">
+          <button id="shuffleBtn" class="ghost">Shuffle Students</button>
+          <button id="nextStudentBtn" class="ghost">Next Student</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="small">Search students</div>
+          <input id="searchInput" placeholder="Type name..." style="width:100%;padding:8px;border-radius:6px;border:1px solid #e6eefc;margin-top:6px">
+        </div>
+      </aside>
+
+      <main>
+        <div class="main-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="row">
+                <select id="classSelector" style="padding:8px;border-radius:8px;border:1px solid #e6eefc"></select>
+                <div class="small muted" id="classMeta"></div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <input id="quickAmount" placeholder="± amount" style="width:110px;padding:8px;border-radius:8px;border:1px solid #e6eefc">
+              <button id="applyToSelected" class="ghost">Apply to selected</button>
+              <button id="addStudentBtn">Add Student</button>
+              <button id="showLeaderboard">Leaderboard</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:36px">#</th>
+                  <th>Name</th>
+                  <th>Innate #</th>
+                  <th>Points</th>
+                  <th style="width:260px">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTbody"></tbody>
+            </table>
+          </div>
+
+          <div class="leaderboard" id="leaderboard" style="display:none">
+            <strong>Leaderboard</strong>
+            <div id="leaderboardList" style="margin-top:8px"></div>
+          </div>
+
+        </div>
+
+        <footer>
+          Tip: double-click a points cell to type a new value. Innate # is assigned when you add a student and never changes.
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" style="display:none" accept="application/json">
+
+  <script>
+    /********************
+     * Data model & storage
+     ********************/
+    const STORAGE_KEY = 'student_points_tracker_v1';
+
+    function makeId(prefix = ''){
+      // readable unique ID
+      return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+    }
+
+    let data = { classes: [] };
+
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    function load(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        try{ data = JSON.parse(raw); }catch(e){ console.warn('load error',e); data = {classes:[]}; }
+      }
+    }
+
+    // init
+    load();
+
+    /********************
+     * UI helpers
+     ********************/
+    const classListEl = document.getElementById('classList');
+    const classSelector = document.getElementById('classSelector');
+    const studentsTbody = document.getElementById('studentsTbody');
+    const classMeta = document.getElementById('classMeta');
+
+    function getClassById(id){ return data.classes.find(c=>c.id===id); }
+
+    function renderClasses(){
+      classListEl.innerHTML = '';
+      classSelector.innerHTML = '';
+      data.classes.forEach((c, idx)=>{
+        const el = document.createElement('div');
+        el.className = 'class-item' + (c.id===activeClassId? ' active':'');
+        el.innerHTML = `<div style="display:flex;flex-direction:column"><strong>${c.name}</strong><span class="small muted">${c.students.length} students</span></div>`;
+        el.onclick = ()=>{ setActiveClass(c.id); };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'ghost';
+        delBtn.textContent = '⋮';
+        delBtn.onclick = (ev)=>{ ev.stopPropagation(); showClassMenu(c.id, delBtn); };
+        el.appendChild(delBtn);
+        classListEl.appendChild(el);
+
+        const opt = document.createElement('option'); opt.value = c.id; opt.text = c.name; if(c.id===activeClassId) opt.selected=true; classSelector.appendChild(opt);
+      });
+
+      // if no classes, create a sample
+      if(data.classes.length===0){
+        const sampleId = createClass('Sample Class');
+        addStudent(sampleId,'Alice');
+        addStudent(sampleId,'Bob');
+        addStudent(sampleId,'Charlie');
+      }
+      save();
+    }
+
+    function showClassMenu(classId, anchor){
+      const confirmed = confirm('Delete class and all students? This cannot be undone.');
+      if(!confirmed) return;
+      data.classes = data.classes.filter(c=>c.id!==classId);
+      if(activeClassId===classId) activeClassId = data.classes[0]?.id || null;
+      renderAll();
+    }
+
+    /********************
+     * Class & student ops
+     ********************/
+    function createClass(name){
+      const id = makeId('class_');
+      data.classes.push({ id, name, students: [], orderIndex: 0 });
+      if(!activeClassId) activeClassId = id;
+      save(); renderAll(); return id;
+    }
+
+    function renameClass(id, newName){ const c=getClassById(id); if(c){ c.name=newName; save(); renderAll(); }}
+
+    function addStudent(classId, studentName){
+      const c = getClassById(classId);
+      if(!c) return;
+      const innateNumber = Math.floor(Math.random()*90000)+10000; // 5-digit innate number
+      const id = makeId('s_');
+      c.students.push({ id, name: studentName, points: 0, innateNumber });
+      save(); renderAll();
+    }
+
+    function removeStudent(classId, studentId){
+      const c = getClassById(classId); if(!c) return;
+      c.students = c.students.filter(s=>s.id!==studentId);
+      save(); renderAll();
+    }
+
+    function changePoints(classId, studentId, delta){
+      const c = getClassById(classId); if(!c) return;
+      const s = c.students.find(x=>x.id===studentId); if(!s) return;
+      s.points = Number(s.points) + Number(delta);
+      save(); renderAll();
+    }
+
+    function setPoints(classId, studentId, value){
+      const c = getClassById(classId); if(!c) return;
+      const s = c.students.find(x=>x.id===studentId); if(!s) return;
+      s.points = Number(value);
+      save(); renderAll();
+    }
+
+    function shuffleStudents(classId){
+      const c = getClassById(classId); if(!c) return;
+      for(let i=c.students.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));[c.students[i],c.students[j]]=[c.students[j],c.students[i]];
+      }
+      c.orderIndex=0; save(); renderAll();
+    }
+
+    function nextStudent(classId){
+      const c = getClassById(classId); if(!c || c.students.length===0) return null;
+      c.orderIndex = (c.orderIndex+1) % c.students.length; save(); renderAll();
+      return c.students[c.orderIndex];
+    }
+
+    /********************
+     * Rendering students table
+     ********************/
+    let activeClassId = data.classes[0]?.id || null;
+
+    function renderStudents(filterText=''){
+      studentsTbody.innerHTML = '';
+      const c = getClassById(activeClassId);
+      if(!c){ studentsTbody.innerHTML = '<tr><td colspan="5" class="muted">No class selected</td></tr>'; return; }
+
+      const list = c.students.map((s, idx)=>({...s, idx}));
+      const query = filterText.trim().toLowerCase();
+      const filtered = query ? list.filter(s=>s.name.toLowerCase().includes(query) || String(s.innateNumber).includes(query)) : list;
+
+      if(filtered.length===0){ studentsTbody.innerHTML = '<tr><td colspan="5" class="muted">No students found</td></tr>'; }
+
+      filtered.forEach((s, i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td><input value="${escapeHtml(s.name)}" data-id="${s.id}" class="nameInput" style="width:100%;padding:6px;border-radius:6px;border:1px solid #eef6ff"></td>
+          <td class="muted">${s.innateNumber}</td>
+          <td class="points" data-id="${s.id}" ondblclick="editPoints('${s.id}')">${s.points}</td>
+          <td class="actions">
+            <div style="display:flex;align-items:center;gap:6px">
+              <button class="point-btn" data-action="+1" data-id="${s.id}">+1</button>
+              <button class="point-btn" data-action="-1" data-id="${s.id}">-1</button>
+              <input placeholder="±" style="width:56px;padding:6px;border-radius:6px;border:1px solid #eef6ff" data-amount-id="${s.id}">
+              <button class="point-btn" data-action="apply" data-id="${s.id}">Apply</button>
+              <button class="point-btn" data-action="remove" data-id="${s.id}">Remove</button>
+            </div>
+          </td>
+        `;
+
+        studentsTbody.appendChild(tr);
+      });
+
+      // attach listeners for name edits and buttons
+      document.querySelectorAll('.nameInput').forEach(inp=>{
+        inp.onchange = (e)=>{ const id=e.target.dataset.id; const val=e.target.value.trim(); if(val){ const c=getClassById(activeClassId); const s=c.students.find(x=>x.id===id); s.name=val; save(); renderAll(); }};
+      });
+
+      studentsTbody.querySelectorAll('button.point-btn').forEach(btn=>{
+        btn.onclick = (ev)=>{
+          const act = btn.dataset.action; const id = btn.dataset.id;
+          if(act==='+1' || act==='-1'){ changePoints(activeClassId, id, act); }
+          else if(act==='apply'){ const amt = btn.parentElement.querySelector('input[data-amount-id]').value; if(amt) changePoints(activeClassId, id, Number(amt)); }
+          else if(act==='remove'){ if(confirm('Remove student?')) removeStudent(activeClassId, id); }
+        }
+      });
+    }
+
+    function editPoints(studentId){
+      const td = document.querySelector(`td.points[data-id=\"${studentId}\"]`);
+      if(!td) return;
+      const old = td.textContent;
+      const input = document.createElement('input'); input.value = old; input.style.width='70px'; input.style.padding='6px';
+      td.innerHTML = ''; td.appendChild(input); input.focus();
+      input.onblur = ()=>{ setPoints(activeClassId, studentId, Number(input.value||0)); };
+      input.onkeydown = (e)=>{ if(e.key==='Enter'){ input.blur(); } };
+    }
+
+    function renderClassMeta(){
+      const c = getClassById(activeClassId);
+      if(!c){ classMeta.textContent = ''; return; }
+      classMeta.textContent = `${c.students.length} students • current index ${c.orderIndex || 0}`;
+    }
+
+    function setActiveClass(id){ activeClassId=id; renderAll(); }
+
+    function renderLeaderboard(){
+      const lb = document.getElementById('leaderboard'); const list = document.getElementById('leaderboardList');
+      const c = getClassById(activeClassId); if(!c) return;
+      const sorted = [...c.students].sort((a,b)=>b.points-a.points);
+      list.innerHTML = sorted.map((s,i)=>`<div style="display:flex;justify-content:space-between;padding:6px 0"><div><strong>#${i+1} ${escapeHtml(s.name)}</strong> <span class="muted">(Innate ${s.innateNumber})</span></div><div>${s.points}</div></div>`).join('');
+      lb.style.display = 'block';
+    }
+
+    function hideLeaderboard(){ document.getElementById('leaderboard').style.display='none'; }
+
+    function renderAll(){ renderClasses(); renderStudents(document.getElementById('searchInput').value || ''); renderClassMeta(); }
+
+    /********************
+     * Utilities & events
+     ********************/
+    function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    document.getElementById('addClassBtn').onclick = ()=>{
+      const name = document.getElementById('newClassName').value.trim();
+      if(!name){ alert('Enter a class name'); return; }
+      createClass(name); document.getElementById('newClassName').value='';
+    };
+
+    document.getElementById('addStudentBtn').onclick = ()=>{
+      const name = prompt('Student name'); if(!name) return; addStudent(activeClassId, name);
+    };
+
+    document.getElementById('shuffleBtn').onclick = ()=>{ if(confirm('Shuffle students order?')) shuffleStudents(activeClassId); };
+    document.getElementById('nextStudentBtn').onclick = ()=>{ const s = nextStudent(activeClassId); if(s) alert('Next student: ' + s.name); };
+
+    document.getElementById('classSelector').onchange = (e)=>{ setActiveClass(e.target.value); };
+
+    document.getElementById('searchInput').oninput = (e)=>{ renderStudents(e.target.value); };
+
+    document.getElementById('showLeaderboard').onclick = ()=>{ renderLeaderboard(); };
+    document.getElementById('applyToSelected').onclick = ()=>{
+      const amt = Number(document.getElementById('quickAmount').value || 0);
+      if(!amt){ alert('Enter an amount in the ± amount box'); return; }
+      const selNames = prompt('Type exact student name to apply to (or leave blank to apply to all):');
+      const c = getClassById(activeClassId); if(!c) return;
+      if(selNames){ const s = c.students.find(x=>x.name.toLowerCase()===selNames.toLowerCase()); if(!s){ alert('Student not found'); return; } changePoints(activeClassId, s.id, amt); }
+      else{ c.students.forEach(s=> s.points = Number(s.points)+amt); save(); renderAll(); }
+    };
+
+    document.getElementById('exportBtn').onclick = ()=>{
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='points_backup.json'; a.click(); URL.revokeObjectURL(url);
+    };
+
+    document.getElementById('importBtn').onclick = ()=>{ document.getElementById('fileInput').click(); };
+    document.getElementById('fileInput').onchange = (e)=>{
+      const f = e.target.files[0]; if(!f) return; const reader = new FileReader(); reader.onload = ()=>{
+        try{ const parsed = JSON.parse(reader.result); if(parsed && parsed.classes){ data = parsed; activeClassId = data.classes[0]?.id || null; save(); renderAll(); alert('Imported'); } else alert('Invalid file'); }catch(err){ alert('Parse error'); }
+      }; reader.readAsText(f);
+    };
+
+    document.getElementById('clearAll').onclick = ()=>{ if(confirm('Clear all data?')){ data = {classes:[]}; save(); renderAll(); } };
+
+    // initial render
+    renderAll();
+
+    /********************
+     * Expose for debugging
+     ********************/
+    window._tracker = { data, save, load, createClass, addStudent, changePoints };
+  </script>
+</body>
+</html>
